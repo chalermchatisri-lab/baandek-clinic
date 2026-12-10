@@ -78,6 +78,10 @@ git push
 - BOOKING_MENU card: 3rd button "📝 ลงทะเบียนผู้ป่วยใหม่" → `${EMR_PUBLIC_URL}/r`
 - routes/booking.ts confirmation Flex: footer button "มาครั้งแรก? ลงทะเบียนล่วงหน้า" → `${EMR_PUBLIC_URL}/r`
 - `EMR_PUBLIC_URL` env (default https://baandek-emr.pages.dev)
+### server/src/routes/prereg.ts + services/docOcr.ts (2026-12-10, แบบ ค approved by Yai)
+- POST /prereg/ocr — photo of birth certificate / ID card / house registration (base64 JPEG ≤6 MB) from
+  the EMR pre-registration form → Gemini (`readDocument`) → JSON fields for the parent to check.
+  Never stored or logged; CORS = EMR_PUBLIC_URL; 30/hour per IP. `validThaiId`, `cleanFields`
 ### server/src/routes/
 - `public.ts` — GET /public/appointment-ics/:id (iPhone .ics) + /public/appointment-gcal/:id
   (302 → Google Calendar; exists because LINE caps URIs at 1000 chars). UUID-only, future appts only
