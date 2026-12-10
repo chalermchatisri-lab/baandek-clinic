@@ -74,6 +74,7 @@ git push
 ### server/src/services/reply.ts — LINE OA ↔ EMR (2026-12-10, approved by Yai 24 Nov: 3 points only)
 - `buildMilkLinkReply(userId)` — "เบิกนม" from an approved staff LINE account → card with balance +
   30-min link `${EMR_PUBLIC_URL}/m?t=…` (emr.bridge_milk_token); anyone else falls through as before
+- News carousel: fixed card "📝 ผู้ป่วยใหม่ · ลงทะเบียนผู้ป่วยใหม่ล่วงหน้า" → `${EMR_PUBLIC_URL}/r` (hero = menu_hero_booking.png for now)
 - BOOKING_MENU card: 3rd button "📝 ลงทะเบียนผู้ป่วยใหม่" → `${EMR_PUBLIC_URL}/r`
 - routes/booking.ts confirmation Flex: footer button "มาครั้งแรก? ลงทะเบียนล่วงหน้า" → `${EMR_PUBLIC_URL}/r`
 - `EMR_PUBLIC_URL` env (default https://baandek-emr.pages.dev)

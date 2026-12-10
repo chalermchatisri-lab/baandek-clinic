@@ -69,6 +69,7 @@ function buildSimpleFlexCard(opts: {
 const NEWS_BADGE_PROMO = "🎉 โปรโมชั่น";
 const NEWS_BADGE_VACCINE = "💉 วัคซีนใหม่";
 const NEWS_BADGE_CLOSURE = "📅 วันหยุด";
+const NEWS_BADGE_PREREG = "📝 ผู้ป่วยใหม่";
 const NEWS_LINE_MAX = 60; // กันบรรทัดยาวเกินทำให้การ์ดสูงเกินไปโดยไม่ตั้งใจ
 const trimLine = (s: string) => (s.length > NEWS_LINE_MAX ? s.slice(0, NEWS_LINE_MAX - 1) + "…" : s);
 
@@ -160,6 +161,12 @@ async function buildNewsCarousel(): Promise<FlexMessage> {
     if (closureParts.nearestDate) lines.push({ text: closureParts.nearestDate, color: BRAND_GREEN_DARK });
     bubbles.push(newsBubble(NEWS_BADGE_CLOSURE, "#C2410C", "วันหยุดที่จะถึงนี้", lines, { heroUrl: `${MENU_HERO_BASE}/menu_hero_news_closure.png` }));
   }
+
+  // 2026-12-10 (Yai): ลงทะเบียนผู้ป่วยใหม่ล่วงหน้า — การ์ดประจำในข่าวสาร (ใช้รูปเมนูจองคิวไปก่อน
+  // จนกว่าจะมีรูปของตัวเอง menu_hero_news_prereg.png)
+  bubbles.push(newsBubble(NEWS_BADGE_PREREG, BRAND_GREEN_DARK, "ลงทะเบียนผู้ป่วยใหม่ล่วงหน้า",
+    ["กรอกประวัติจากบ้าน ได้รหัส 4 หลัก", "มาถึงแจ้งรหัส ไม่ต้องกรอกซ้ำ"],
+    { buttons: [{ label: "📝 ลงทะเบียน", uri: `${env.emrPublicUrl}/r` }], heroUrl: `${MENU_HERO_BASE}/menu_hero_booking.png` }));
 
   const altText = bubbles.length
     ? `มีข่าวสาร ${bubbles.length} เรื่อง — เลื่อนดูในแชทได้เลยค่ะ`
