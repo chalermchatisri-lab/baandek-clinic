@@ -71,6 +71,12 @@ git push
   (photos uploaded unpublished, then /feed with attached_media); `image_url` = single photo
 ### assets/social/
 - Public images for FB posts, served via raw.githubusercontent.com (repo is public)
+### server/src/services/reply.ts — LINE OA ↔ EMR (2026-12-10, approved by Yai 24 Nov: 3 points only)
+- `buildMilkLinkReply(userId)` — "เบิกนม" from an approved staff LINE account → card with balance +
+  30-min link `${EMR_PUBLIC_URL}/m?t=…` (emr.bridge_milk_token); anyone else falls through as before
+- BOOKING_MENU card: 3rd button "📝 ลงทะเบียนผู้ป่วยใหม่" → `${EMR_PUBLIC_URL}/r`
+- routes/booking.ts confirmation Flex: footer button "มาครั้งแรก? ลงทะเบียนล่วงหน้า" → `${EMR_PUBLIC_URL}/r`
+- `EMR_PUBLIC_URL` env (default https://baandek-emr.pages.dev)
 ### server/src/routes/
 - `public.ts` — GET /public/appointment-ics/:id (iPhone .ics) + /public/appointment-gcal/:id
   (302 → Google Calendar; exists because LINE caps URIs at 1000 chars). UUID-only, future appts only

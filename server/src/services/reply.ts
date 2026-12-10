@@ -526,6 +526,24 @@ function resolveUpcomingDateByDayOfMonth(day: number, bangkokNow: Date): Date | 
 
 export type Channel = "line" | "messenger";
 
+/** H3 เบิกนม: a 30-minute link for an approved staff account; null = answer as usual. */
+export async function buildMilkLinkReply(userId: string): Promise<ReplyMessage[] | null> {
+  try {
+    const { data, error } = await admin.schema("emr").rpc("bridge_milk_token", { p_line_user_id: userId });
+    if (error || !data?.ok) return null;
+    const balance = Number(data.balance ?? 0).toLocaleString("th-TH", { maximumFractionDigits: 2 });
+    return [buildSimpleFlexCard({
+      title: `สวัสดีค่ะ ${data.buyer_name}`,
+      bodyLines: [`ยอดค้างตอนนี้ ${balance} บาท`, "ลิงก์ใช้ได้ 30 นาที — เลือกนม แล้วรับของที่เคาน์เตอร์ค่ะ"],
+      buttons: [{ label: "🍼 เปิดหน้าเบิกนม", uri: `${env.emrPublicUrl}/m?t=${data.token}` }],
+      altText: `เบิกนม — ยอดค้าง ${balance} บาท`,
+    })];
+  } catch (err) {
+    console.error("buildMilkLinkReply failed", err);
+    return null;
+  }
+}
+
 export async function buildReplyMessages(text: string, channel: Channel, userId?: string): Promise<ReplyMessage[]> {
   // *** แก้ 2026-08-30 ***: ครอบทั้งฟังก์ชันด้วย try/catch — ห้ามเงียบเด็ดขาดไม่ว่า
   // เหตุผลอะไร (detector จับ intent ไม่ได้ก็ตกไป default case ซึ่งตอบเสมออยู่แล้ว แต่ถ้า
@@ -538,6 +556,13 @@ export async function buildReplyMessages(text: string, channel: Channel, userId?
   // (ปุ่มส่ง message action เป็นข้อความนี้ เหมือนผู้ใช้พิมพ์เอง — pattern เดียวกับปุ่มอื่นๆ
   // ในบอท เช่น "เช็คนัดหมาย" — ไม่ผ่าน detectIntent เพราะเป็นคำสั่งเฉพาะจากปุ่ม ไม่ใช่ประโยค
   // ธรรมชาติที่ต้องตีความ)
+  // 2026-12-10 (H3, อนุมัติ 24 พ.ย.): "เบิกนม" — เฉพาะบัญชี LINE เจ้าหน้าที่ที่หมออนุมัติ
+  // ได้ลิงก์หน้าเบิกนม 30 นาที · บัญชีอื่นตกไปตอบตามปกติเหมือนเดิม (ระบบจดไว้ให้หมออนุมัติ)
+  if (channel === "line" && userId && /^\s*เบิกนม\s*$/.test(text)) {
+    const milk = await buildMilkLinkReply(userId);
+    if (milk) return milk;
+  }
+
   const fullNewsMatch = text.match(/^ดูข้อความเต็ม: (.+)$/);
   if (fullNewsMatch?.[1]) {
     return [{ type: "text", text: await buildVaccineNewsFullText(fullNewsMatch[1]) }];
@@ -1079,6 +1104,8 @@ export async function buildReplyMessages(text: string, channel: Channel, userId?
       const buttons: FlexButton[] = [];
       if (liffUrl) buttons.push({ label: "📅 จองคิว", uri: liffUrl });
       buttons.push({ label: "🔍 เช็คนัดหมาย", text: "เช็คนัดหมาย" });
+      // 2026-12-10 (H1, อนุมัติ 24 พ.ย.): ผู้ป่วยใหม่กรอกประวัติจากบ้าน ได้รหัส 4 หลักไปแจ้งที่คลินิก
+      buttons.push({ label: "📝 ลงทะเบียนผู้ป่วยใหม่", uri: `${env.emrPublicUrl}/r` });
       return [buildSimpleFlexCard({
         title: "🗓️ จองคิว / เช็คนัดหมาย",
         heroUrl: `${MENU_HERO_BASE}/menu_hero_booking.png`,

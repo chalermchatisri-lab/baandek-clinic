@@ -81,6 +81,19 @@ function buildBookingFlex(p: { childName: string; date: string; time: string; re
           },
         ],
       },
+      // 2026-12-10 (H1, อนุมัติ 24 พ.ย.): เด็กที่มาครั้งแรก กรอกประวัติล่วงหน้าได้เลย
+      footer: {
+        type: "box",
+        layout: "vertical",
+        contents: [
+          {
+            type: "button",
+            style: "secondary",
+            height: "sm",
+            action: { type: "uri", label: "มาครั้งแรก? ลงทะเบียนล่วงหน้า", uri: `${env.emrPublicUrl}/r` },
+          },
+        ],
+      },
     },
   };
 }

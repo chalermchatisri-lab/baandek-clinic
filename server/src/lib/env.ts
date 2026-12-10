@@ -9,6 +9,8 @@ export const env = {
   lineToken: process.env.LINE_CHANNEL_ACCESS_TOKEN ?? "",
   lineSecret: process.env.LINE_CHANNEL_SECRET ?? "",
   liffId: process.env.LIFF_ID ?? "",
+  // EMR cloud site for the LINE OA forms (ลงทะเบียนล่วงหน้า /r · เบิกนม /m), 10 Dec 2026
+  emrPublicUrl: (process.env.EMR_PUBLIC_URL ?? "https://baandek-emr.pages.dev").replace(/\/$/, ""),
   fbPageToken: process.env.FB_PAGE_ACCESS_TOKEN ?? "",
   fbPageId: process.env.FB_PAGE_ID ?? "",
   fbVerifyToken: process.env.FB_VERIFY_TOKEN ?? "",
