@@ -18,6 +18,10 @@ export const env = {
   // gemini-2.0-flash was shut down 1 Jun 2026 (Google deprecations page, checked 11 Dec 2026).
   geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
   geminiIntent: process.env.GEMINI_INTENT === "on",
+  // OCR tries these in order when one is gone or busy (Yai 11 Dec 2026: keep spares).
+  // GEMINI_MODELS="a,b,c" on Render replaces the list without a deploy.
+  geminiOcrModels: (process.env.GEMINI_MODELS ?? "gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.8-flash")
+    .split(",").map((m) => m.trim()).filter(Boolean),
   internalCronSecret: process.env.INTERNAL_CRON_SECRET ?? "",
   port: Number(process.env.PORT ?? 8080),
 };

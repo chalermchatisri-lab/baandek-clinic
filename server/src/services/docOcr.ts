@@ -70,26 +70,48 @@ export function cleanFields(raw: Record<string, unknown>): DocFields {
   };
 }
 
+// A model that is shut down (404), busy (429) or failing (5xx/timeout) hands over to the next
+// in env.geminiOcrModels; a bad key or bad picture (400/401/403) stops at once.
+const RETRY_NEXT = (status: number) => status === 404 || status === 408 || status === 429 || status >= 500;
+
 export async function readDocument(base64: string, mime: string): Promise<DocFields> {
   if (!env.geminiKey) throw new Error("no_ocr");
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${env.geminiModel}:generateContent`;
-  const res = await fetch(url, {
-    method: "POST",
-    // The key goes in a header, never in the URL (URLs end up in logs).
-    headers: { "content-type": "application/json", "x-goog-api-key": env.geminiKey },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: PROMPT }, { inline_data: { mime_type: mime, data: base64 } }] }],
-      generationConfig: { temperature: 0, responseMimeType: "application/json" },
-    }),
-    signal: AbortSignal.timeout(25_000),
-  });
-  if (!res.ok) throw new Error(`gemini_${res.status}`);
-  const body = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  const text = body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
-  try {
-    const parsed = JSON.parse(text);
-    return cleanFields(Array.isArray(parsed) ? parsed[0] ?? {} : parsed);
-  } catch {
-    return { ...EMPTY };
+  const models = env.geminiOcrModels?.length ? env.geminiOcrModels : [env.geminiModel];
+  let last = "gemini_none";
+  for (const model of models) {
+    let res: Response;
+    try {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        // The key goes in a header, never in the URL (URLs end up in logs).
+        headers: { "content-type": "application/json", "x-goog-api-key": env.geminiKey },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: PROMPT }, { inline_data: { mime_type: mime, data: base64 } }] }],
+          generationConfig: { temperature: 0, responseMimeType: "application/json" },
+        }),
+        signal: AbortSignal.timeout(25_000),
+      });
+    } catch {
+      last = `gemini_timeout:${model}`;
+      console.error(`prereg ocr: ${model} timed out, trying the next model`);
+      continue;
+    }
+    if (!res.ok) {
+      last = `gemini_${res.status}:${model}`;
+      if (RETRY_NEXT(res.status)) {
+        console.error(`prereg ocr: ${model} HTTP ${res.status}, trying the next model`);
+        continue;
+      }
+      throw new Error(last);
+    }
+    const body = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    const text = body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+    try {
+      const parsed = JSON.parse(text);
+      return cleanFields(Array.isArray(parsed) ? parsed[0] ?? {} : parsed);
+    } catch {
+      return { ...EMPTY };
+    }
   }
+  throw new Error(last);
 }

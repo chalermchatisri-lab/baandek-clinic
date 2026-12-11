@@ -82,6 +82,8 @@ git push
 - POST /prereg/ocr — photo of birth certificate / ID card / house registration (base64 JPEG ≤6 MB) from
   the EMR pre-registration form → Gemini (`readDocument`) → JSON fields for the parent to check.
   Never stored or logged; CORS = EMR_PUBLIC_URL; 30/hour per IP. `validThaiId`, `cleanFields`
+  Models in order (GEMINI_MODELS, default gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.8-flash): 404/429/5xx/timeout → next.
+  Key in x-goog-api-key header. Chat intent fallback to Gemini only with GEMINI_INTENT=on (11 Dec 2026)
 ### server/src/services/phoneQueue.ts — ถามคิวผ่าน LINE (2026-12-11, approved by Yai)
 - "📱 ติดตามคิว #<token>" (prefilled by the EMR register QR, line.me/R/oaMessage) / "เช็คคิว #<token>"
   (quick reply) → `buildQueueStatusReply` → emr.phone_queue_status (read-only, no names; grant 0115).
