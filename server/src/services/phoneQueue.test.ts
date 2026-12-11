@@ -29,7 +29,7 @@ describe("queue reply", () => {
     expect(m.text).toContain("ก่อนหน้าอีก 5 คิว");
     const items = (m as { quickReply: { items: { action: { text?: string; uri?: string } }[] } }).quickReply.items;
     expect(items[0]?.action.text).toBe("เช็คคิว #tok12345");
-    expect(items[1]?.action.uri).toBe("https://emr.example/q/tok12345");
+    expect(items[1]?.action.uri).toBe("https://emr.example/q/tok12345?openExternalBrowser=1");
   });
   it("thresholds match the phone page: 3 before screening, 2 before the doctor", () => {
     expect(queueLines({ found: true, n: 1, station: "registered", ahead: 3, updated_at: fresh }).head).toContain("ใกล้ถึงคิว");

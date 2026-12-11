@@ -5,7 +5,8 @@ import { env } from "../lib/env";
 // this OA chat with "📱 ติดตามคิว #<token>" typed in; the parent sends it and gets the queue
 // status at once as a Reply (free — no Push quota). A quick-reply button sends
 // "เช็คคิว #<token>" to ask again. The token rides in the message, so nothing about the parent
-// is stored. Read-only: emr.phone_queue_status — queue number, station, how many ahead; no
+// is stored. "🔔 เปิดหน้าคิว" opens Safari/Chrome (openExternalBrowser=1): web push needs a real
+// browser, not LINE's. Read-only: emr.phone_queue_status — queue number, station, how many ahead; no
 // names (PDPA). Not on the rich menu; anyone else never sees it.
 
 export const QUEUE_CMD = /^\s*(?:📱\s*)?(?:ติดตามคิว|เช็คคิว)\s*#\s*([0-9a-z]{8,64})\s*$/i;
@@ -61,7 +62,7 @@ export function buildQueueReply(token: string, s: QueueStatus, now = Date.now())
     quickReply: {
       items: [
         { type: "action", action: { type: "message", label: "🔄 เช็คคิวอีกครั้ง", text: `เช็คคิว #${token}` } },
-        { type: "action", action: { type: "uri", label: "🔔 เปิดหน้าคิว", uri: `${env.emrPublicUrl}/q/${token}` } },
+        { type: "action", action: { type: "uri", label: "🔔 เปิดหน้าคิว", uri: `${env.emrPublicUrl}/q/${token}?openExternalBrowser=1` } },
       ],
     },
   };
