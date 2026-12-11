@@ -15,7 +15,9 @@ export const env = {
   fbPageId: process.env.FB_PAGE_ID ?? "",
   fbVerifyToken: process.env.FB_VERIFY_TOKEN ?? "",
   geminiKey: process.env.GEMINI_API_KEY ?? "",
-  geminiModel: process.env.GEMINI_MODEL ?? "gemini-2.0-flash",
+  // gemini-2.0-flash was shut down 1 Jun 2026 (Google deprecations page, checked 11 Dec 2026).
+  geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
+  geminiIntent: process.env.GEMINI_INTENT === "on",
   internalCronSecret: process.env.INTERNAL_CRON_SECRET ?? "",
   port: Number(process.env.PORT ?? 8080),
 };

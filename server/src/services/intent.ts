@@ -630,13 +630,15 @@ export async function detectIntent(message: string): Promise<IntentResult> {
   if (has(text, KW.thanks)) return { intent: "END_CONVERSATION", text };
 
   // Only reach the AI when cheap paths miss — keeps latency + cost low.
-  return env.geminiKey ? await geminiFallback(text) : { intent: "UNKNOWN", text };
+  // 2026-12-11: the Gemini key was added for document OCR (prereg); the chat fallback stays
+  // off unless GEMINI_INTENT=on, so adding the key does not change how the live bot answers.
+  return env.geminiKey && env.geminiIntent ? await geminiFallback(text) : { intent: "UNKNOWN", text };
 }
 
 async function geminiFallback(text: string): Promise<IntentResult> {
   try {
     const url =
-      `https://generativelanguage.googleapis.com/v1beta/models/${env.geminiModel}:generateContent?key=${env.geminiKey}`;
+      `https://generativelanguage.googleapis.com/v1beta/models/${env.geminiModel}:generateContent`;
     // *** แก้ 2026-10-08 (ภาพ FB Messenger, Yai ส่งมา — medical safety) ***: เคสจริง "พอดีน้อง
     // มีหนองที่อวัยวะเพศอ่ะค่ะ จะพาไปหาคุณหมอเด็กได้ไหมคะ" ไม่ match keyword ไหนเลยก่อนถึงจุดนี้
     // (แก้คู่กันที่ KW.symptom ด้านบนแล้วสำหรับคำว่า "หนอง" โดยตรง) แต่พบว่า valid list เดิมของ
@@ -654,7 +656,7 @@ async function geminiFallback(text: string): Promise<IntentResult> {
       `UNKNOWN. ตอบเป็นคำเดียว.\nข้อความ: "${text}"`;
     const res = await fetch(url, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-goog-api-key": env.geminiKey },
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
     });
     const j = (await res.json()) as any;

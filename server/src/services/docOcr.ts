@@ -72,10 +72,11 @@ export function cleanFields(raw: Record<string, unknown>): DocFields {
 
 export async function readDocument(base64: string, mime: string): Promise<DocFields> {
   if (!env.geminiKey) throw new Error("no_ocr");
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${env.geminiModel}:generateContent?key=${env.geminiKey}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${env.geminiModel}:generateContent`;
   const res = await fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    // The key goes in a header, never in the URL (URLs end up in logs).
+    headers: { "content-type": "application/json", "x-goog-api-key": env.geminiKey },
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: PROMPT }, { inline_data: { mime_type: mime, data: base64 } }] }],
       generationConfig: { temperature: 0, responseMimeType: "application/json" },
