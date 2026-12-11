@@ -1,4 +1,5 @@
 import { admin } from "../lib/supabase";
+import { QUEUE_CMD, buildQueueStatusReply } from "./phoneQueue";
 import { env } from "../lib/env";
 import { detectIntent } from "./intent";
 import { buildVaccineAdvice, DOCTOR_REFERRAL, buildAgeGroupVaccineList, buildAgeCardFlex, BRAND_GREEN, BRAND_GREEN_DARK, BRAND_CREAM, TEXT_DARK, TEXT_MUTED } from "./vaccine";
@@ -569,6 +570,13 @@ export async function buildReplyMessages(text: string, channel: Channel, userId?
   if (channel === "line" && userId && /^\s*เบิกนม\s*$/.test(text)) {
     const milk = await buildMilkLinkReply(userId);
     if (milk) return milk;
+  }
+
+  // 2026-12-11 ถามคิวผ่าน LINE (อนุมัติโดยหมอใหญ่ 11 ธ.ค.): "ติดตามคิว #รหัส" จาก QR หน้าลงทะเบียน
+  // EMR / "เช็คคิว #รหัส" จากปุ่ม — ตอบสถานะคิวด้วย Reply (ฟรี) · ไม่อยู่ใน rich menu
+  const queueMatch = channel === "line" ? text.match(QUEUE_CMD) : null;
+  if (queueMatch?.[1]) {
+    return [await buildQueueStatusReply(queueMatch[1].toLowerCase())];
   }
 
   const fullNewsMatch = text.match(/^ดูข้อความเต็ม: (.+)$/);

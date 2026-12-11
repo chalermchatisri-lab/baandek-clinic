@@ -82,6 +82,10 @@ git push
 - POST /prereg/ocr — photo of birth certificate / ID card / house registration (base64 JPEG ≤6 MB) from
   the EMR pre-registration form → Gemini (`readDocument`) → JSON fields for the parent to check.
   Never stored or logged; CORS = EMR_PUBLIC_URL; 30/hour per IP. `validThaiId`, `cleanFields`
+### server/src/services/phoneQueue.ts — ถามคิวผ่าน LINE (2026-12-11, approved by Yai)
+- "📱 ติดตามคิว #<token>" (prefilled by the EMR register QR, line.me/R/oaMessage) / "เช็คคิว #<token>"
+  (quick reply) → `buildQueueStatusReply` → emr.phone_queue_status (read-only, no names; grant 0115).
+  Reply only = free, no Push quota. LINE only; not on the rich menu. Quick reply: ask again + /q page
 ### server/src/routes/
 - `public.ts` — GET /public/appointment-ics/:id (iPhone .ics) + /public/appointment-gcal/:id
   (302 → Google Calendar; exists because LINE caps URIs at 1000 chars). UUID-only, future appts only
