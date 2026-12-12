@@ -140,8 +140,12 @@ booking.get("/liff/book", (c) => {
     <div class="times" id="times"></div>
   </div>
   <div class="card">
-    <label>ชื่อเด็ก</label>
-    <input id="childName" placeholder="ชื่อ-นามสกุล หรือชื่อเล่น" />
+    <label>ชื่อเด็ก (ไม่ต้องใส่ ด.ช./ด.ญ.)</label>
+    <input id="firstName" placeholder="ชื่อจริง เช่น ภูผา" />
+    <label>นามสกุล</label>
+    <input id="lastName" placeholder="นามสกุล เช่น ใจดี" />
+    <label>ชื่อเล่น (ถ้ามี)</label>
+    <input id="nickName" placeholder="เช่น ภู" />
     <label>เหตุผล</label>
     <select id="reason">
       <option value="รับวัคซีน">รับวัคซีน</option>
@@ -208,11 +212,18 @@ function renderTimes() {
   });
 }
 
-function updateSubmit() {
-  const name = document.getElementById('childName').value.trim();
-  document.getElementById('submitBtn').disabled = !(selectedDate && selectedTime && name);
+// ชื่อ + นามสกุล แยกช่อง (Dr. Yai, 12 Dec 2026): the clinic finds the right child by
+// name AND surname instead of every child sharing a first name.
+const val = (id) => document.getElementById(id).value.trim().replace(/\\s+/g, ' ');
+function childNameText() {
+  const first = val('firstName').replace(/^(ด\\.ช\\.|ด\\.ญ\\.|เด็กชาย|เด็กหญิง|น้อง)\\s*/, '');
+  const nick = val('nickName').replace(/^น้อง\\s*/, '');
+  return first + ' ' + val('lastName') + (nick ? ' น้อง' + nick : '');
 }
-document.getElementById('childName').addEventListener('input', updateSubmit);
+function updateSubmit() {
+  document.getElementById('submitBtn').disabled = !(selectedDate && selectedTime && val('firstName') && val('lastName'));
+}
+['firstName', 'lastName', 'nickName'].forEach((id) => document.getElementById(id).addEventListener('input', updateSubmit));
 
 async function loadSlots() {
   const res = await fetch('/liff/api/slots');
@@ -233,7 +244,7 @@ async function submitBooking() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         lineUserId: profile.userId,
-        childName: document.getElementById('childName').value.trim(),
+        childName: childNameText(),
         date: selectedDate,
         time: selectedTime,
         reason: document.getElementById('reason').value,
@@ -352,6 +363,10 @@ booking.post("/liff/api/book", async (c) => {
   }
   if (!childName || typeof childName !== "string" || childName.trim().length === 0) {
     return c.json({ error: "missing_child_name" }, 400);
+  }
+  // ชื่อ + นามสกุล (12 Dec 2026): at least two words, so the desk can match the surname.
+  if (childName.trim().split(/\s+/).length < 2) {
+    return c.json({ error: "missing_last_name", message: "กรุณาใส่ทั้งชื่อและนามสกุลของเด็กค่ะ" }, 400);
   }
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return c.json({ error: "invalid_date" }, 400);
