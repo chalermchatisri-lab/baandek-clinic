@@ -88,6 +88,9 @@ git push
 - "📱 ติดตามคิว #<token>" (prefilled by the EMR register QR, line.me/R/oaMessage) / "เช็คคิว #<token>"
   (quick reply) → `buildQueueStatusReply` → emr.phone_queue_status (read-only, no names; grant 0115).
   Reply only = free, no Push quota. LINE only; not on the rich menu. Quick reply: ask again + /q page
+### server/src/lib/childKey.ts — กันจองซ้ำ LINE (2026-12-13, approved by Yai)
+- `childKey(name)` — name+surname without prefix/nickname; POST /liff/api/book returns 409 `already_booked`
+  when the same LINE account already has a confirmed booking for that child that day (siblings still OK)
 ### server/src/routes/
 - `public.ts` — GET /public/appointment-ics/:id (iPhone .ics) + /public/appointment-gcal/:id
   (302 → Google Calendar; exists because LINE caps URIs at 1000 chars). UUID-only, future appts only

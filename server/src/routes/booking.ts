@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { childKey } from "../lib/childKey";
 import { admin } from "../lib/supabase";
 import { env } from "../lib/env";
 
@@ -395,6 +396,25 @@ booking.post("/liff/api/book", async (c) => {
   if (closuresErr) return c.json({ error: closuresErr.message }, 500);
   if ((closures ?? []).length > 0) {
     return c.json({ error: "date_closed", message: "วันที่เลือกเป็นวันหยุดของคลินิกค่ะ" }, 400);
+  }
+
+  // กันจองซ้ำ: this LINE account already booked this child on this day → say when, don't book.
+  const { data: sameDay, error: sameDayErr } = await admin
+    .from("bookings")
+    .select("child_name, booking_time")
+    .eq("line_user_id", lineUserId)
+    .eq("booking_date", date)
+    .eq("status", "confirmed");
+  if (sameDayErr) return c.json({ error: sameDayErr.message }, 500);
+  const dup = (sameDay ?? []).find((b) => childKey(b.child_name) === childKey(childName));
+  if (dup) {
+    return c.json(
+      {
+        error: "already_booked",
+        message: `น้องมีจองในวันนี้แล้ว เวลา ${dup.booking_time} น. ค่ะ จองซ้ำวันเดียวกันไม่ได้ ถ้าต้องการเปลี่ยนเวลา กรุณาทักแชทแจ้งคลินิกค่ะ`,
+      },
+      409
+    );
   }
 
   const { data: inserted, error: insertErr } = await admin
