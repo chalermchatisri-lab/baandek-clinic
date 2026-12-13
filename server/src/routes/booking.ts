@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { childKey } from "../lib/childKey";
+import { bangkokToday, liffChannelId, lineUserFromAccessToken } from "../lib/lineAuth";
 import { admin } from "../lib/supabase";
 import { env } from "../lib/env";
 
@@ -129,10 +130,20 @@ booking.get("/liff/book", (c) => {
   button.submit { width:100%; padding:14px; background:#0f766e; color:#fff; border:none; border-radius:10px; font-size:16px; margin-top:16px; }
   button.submit:disabled { background:#9ca3af; }
   #status { margin-top:12px; font-size:14px; }
+  .mine-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #e0f0ec; font-size:14px; }
+  .mine-row:last-child { border-bottom:none; }
+  .cancel-btn { padding:8px 12px; border-radius:8px; border:1px solid #dc2626; background:#fff; color:#dc2626; font-size:14px; white-space:nowrap; }
+  .cancel-btn:disabled { opacity:.5; }
+  .hint { font-size:12px; color:#6b7280; margin-top:6px; }
 </style>
 </head>
 <body>
   <h1>🦕 จองคิว บ้านเด็กคลินิก</h1>
+  <div class="card" id="mineCard" style="display:none">
+    <label>📋 การจองของฉัน</label>
+    <div id="mine"></div>
+    <div class="hint">จองผิด หรืออยากเปลี่ยนเวลา: กด "ยกเลิก" อันเดิมก่อน แล้วจองใหม่ด้านล่างค่ะ</div>
+  </div>
   <div class="card">
     <label>เลือกวันที่</label>
     <div class="scroll-hint" id="scrollHint"><span class="arrow">↓</span> เลื่อนดูวันที่เพิ่มเติม</div>
@@ -226,6 +237,60 @@ function updateSubmit() {
 }
 ['firstName', 'lastName', 'nickName'].forEach((id) => document.getElementById(id).addEventListener('input', updateSubmit));
 
+// ยกเลิกจองของฉัน (Dr. Yai 13 Dec 2026): like the KWH dental system — a parent who booked the
+// wrong day/time cancels the old booking here first, then books again. No chat to the clinic.
+async function loadMine() {
+  try {
+    const res = await fetch('/liff/api/my-bookings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken: liff.getAccessToken() }),
+    });
+    const data = await res.json();
+    const list = res.ok ? (data.bookings || []) : [];
+    const card = document.getElementById('mineCard');
+    const el = document.getElementById('mine');
+    card.style.display = list.length ? 'block' : 'none';
+    el.innerHTML = '';
+    list.forEach((b) => {
+      const row = document.createElement('div');
+      row.className = 'mine-row';
+      const text = document.createElement('div');
+      text.textContent = b.child_name + ' · ' + thaiDateShort(b.booking_date) + ' ' + b.booking_time + ' น. · ' + b.reason;
+      const btn = document.createElement('button');
+      btn.className = 'cancel-btn';
+      btn.textContent = 'ยกเลิก';
+      btn.onclick = () => cancelMine(b, btn);
+      row.appendChild(text);
+      row.appendChild(btn);
+      el.appendChild(row);
+    });
+  } catch (e) { /* the booking form still works */ }
+}
+
+async function cancelMine(b, btn) {
+  const what = b.child_name + ' ' + thaiDateShort(b.booking_date) + ' ' + b.booking_time + ' น.';
+  if (!confirm('ยืนยันยกเลิกการจอง\\n' + what + ' ?')) return;
+  btn.disabled = true;
+  const statusEl = document.getElementById('status');
+  try {
+    const res = await fetch('/liff/api/cancel', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken: liff.getAccessToken(), id: b.id }),
+    });
+    const data = await res.json();
+    if (!res.ok) { alert(data.message || 'ยกเลิกไม่สำเร็จ กรุณาลองใหม่ค่ะ'); btn.disabled = false; return; }
+    statusEl.textContent = '✅ ยกเลิกการจอง ' + what + ' แล้วค่ะ จองใหม่ได้ด้านล่าง';
+    if (liff.isInClient()) {
+      try { await liff.sendMessages([{ type: 'text', text: '❌ ยกเลิกการจอง\\n' + what }]); } catch (e) {}
+    }
+    await loadMine();
+    await loadSlots();
+  } catch (e) {
+    alert('เกิดข้อผิดพลาด กรุณาลองใหม่ค่ะ');
+    btn.disabled = false;
+  }
+}
+
 async function loadSlots() {
   const res = await fetch('/liff/api/slots');
   const data = await res.json();
@@ -256,6 +321,7 @@ async function submitBooking() {
       statusEl.textContent = data.message || 'จองไม่สำเร็จ กรุณาลองใหม่ค่ะ';
       btn.disabled = false;
       if (data.error === 'slot_taken') loadSlots();
+      if (data.error === 'already_booked') loadMine();
       return;
     }
     statusEl.textContent = 'จองสำเร็จ! กำลังส่งข้อความยืนยัน...';
@@ -273,12 +339,56 @@ document.getElementById('submitBtn').addEventListener('click', submitBooking);
 liff.init({ liffId: LIFF_ID }).then(() => {
   if (!liff.isLoggedIn()) { liff.login(); return; }
   loadSlots();
+  loadMine();
 }).catch(err => {
   document.getElementById('status').textContent = 'เปิดหน้านี้ผ่านแอป LINE ค่ะ';
 });
 </script>
 </body>
 </html>`);
+});
+
+// ---- ยกเลิกจองของฉัน (Dr. Yai 13 Dec 2026) — the parent's own coming bookings ----
+async function liffUser(c: { req: { json: () => Promise<unknown> } }): Promise<{ uid: string | null; body: Record<string, unknown> }> {
+  const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  const uid = await lineUserFromAccessToken(body.accessToken, liffChannelId(env.liffId));
+  return { uid, body };
+}
+
+booking.post("/liff/api/my-bookings", async (c) => {
+  const { uid } = await liffUser(c);
+  if (!uid) return c.json({ error: "not_line", message: "กรุณาเปิดหน้านี้ผ่านแอป LINE ค่ะ" }, 401);
+  const { data, error } = await admin
+    .from("bookings")
+    .select("id, child_name, booking_date, booking_time, reason")
+    .eq("line_user_id", uid)
+    .eq("status", "confirmed")
+    .gte("booking_date", bangkokToday())
+    .order("booking_date")
+    .order("booking_time");
+  if (error) return c.json({ error: error.message }, 500);
+  return c.json({ bookings: data ?? [] });
+});
+
+booking.post("/liff/api/cancel", async (c) => {
+  const { uid, body } = await liffUser(c);
+  if (!uid) return c.json({ error: "not_line", message: "กรุณาเปิดหน้านี้ผ่านแอป LINE ค่ะ" }, 401);
+  const id = typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : null;
+  if (!id) return c.json({ error: "invalid_id" }, 400);
+  // Only this LINE account's own, still-confirmed booking from today on — a past day stays as it was.
+  const { data, error } = await admin
+    .from("bookings")
+    .update({ status: "cancelled" })
+    .eq("id", id)
+    .eq("line_user_id", uid)
+    .eq("status", "confirmed")
+    .gte("booking_date", bangkokToday())
+    .select("id");
+  if (error) return c.json({ error: error.message }, 500);
+  if (!data || data.length === 0) {
+    return c.json({ error: "not_found", message: "ไม่พบการจองนี้ หรือยกเลิกไปแล้วค่ะ" }, 404);
+  }
+  return c.json({ ok: true });
 });
 
 // ---- GET /liff/api/slots ----
@@ -411,7 +521,7 @@ booking.post("/liff/api/book", async (c) => {
     return c.json(
       {
         error: "already_booked",
-        message: `น้องมีจองในวันนี้แล้ว เวลา ${dup.booking_time} น. ค่ะ จองซ้ำวันเดียวกันไม่ได้ ถ้าต้องการเปลี่ยนเวลา กรุณาทักแชทแจ้งคลินิกค่ะ`,
+        message: `น้องมีจองในวันนี้แล้ว เวลา ${dup.booking_time} น. ค่ะ จองซ้ำวันเดียวกันไม่ได้ ถ้าต้องการเปลี่ยนเวลา กด "ยกเลิก" การจองเดิมด้านบนก่อน แล้วจองใหม่ค่ะ`,
       },
       409
     );

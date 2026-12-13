@@ -91,6 +91,11 @@ git push
 ### server/src/lib/childKey.ts — กันจองซ้ำ LINE (2026-12-13, approved by Yai)
 - `childKey(name)` — name+surname without prefix/nickname; POST /liff/api/book returns 409 `already_booked`
   when the same LINE account already has a confirmed booking for that child that day (siblings still OK)
+### server/src/lib/lineAuth.ts + routes/booking.ts — ยกเลิกจองของฉัน (2026-12-13, approved by Yai)
+- LIFF /liff/book shows "📋 การจองของฉัน" (own coming confirmed bookings) with "ยกเลิก" → status 'cancelled'
+  (frees the slot; EMR desk list hides it, EMR 0125). POST /liff/api/my-bookings, /liff/api/cancel take the LIFF
+  access token, never a bare userId: `lineUserFromAccessToken` (LINE verify, client_id = LIFF_ID before "-").
+  already_booked message now says: cancel the old one first, then book again (like KWH dental)
 ### server/src/routes/
 - `public.ts` — GET /public/appointment-ics/:id (iPhone .ics) + /public/appointment-gcal/:id
   (302 → Google Calendar; exists because LINE caps URIs at 1000 chars). UUID-only, future appts only
