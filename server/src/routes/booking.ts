@@ -3,6 +3,7 @@ import { childKey } from "../lib/childKey";
 import { bangkokToday, liffChannelId, lineUserFromAccessToken } from "../lib/lineAuth";
 import { admin } from "../lib/supabase";
 import { env } from "../lib/env";
+import { cardQrSvg, childrenFor, parseBookingExtras, preregUrl } from "../services/lineChildren";
 
 export const booking = new Hono();
 
@@ -29,7 +30,17 @@ function thaiDate(ymd: string): string {
 }
 
 // ---- Flex confirmation card (matches the old system's design) ----
-function buildBookingFlex(p: { childName: string; date: string; time: string; reason: string }) {
+function buildBookingFlex(p: {
+  childName: string;
+  date: string;
+  time: string;
+  reason: string;
+  // แบบ ข (20 Dec 2026)
+  hn?: string | null;
+  note?: string | null;
+  visitType?: "returning" | "new" | null;
+  preregLink?: string;
+}) {
   const dateThai = thaiDate(p.date);
   const row = (label: string, value: string) => ({
     type: "box",
@@ -63,6 +74,8 @@ function buildBookingFlex(p: { childName: string; date: string; time: string; re
           row("วันที่", dateThai),
           row("เวลา", `${p.time} น.`),
           row("เหตุผล", p.reason),
+          ...(p.hn ? [row("HN", p.hn)] : []),
+          ...(p.note ? [row("ข้อความ", p.note)] : []),
           { type: "separator", margin: "lg" },
           {
             type: "text",
@@ -84,18 +97,32 @@ function buildBookingFlex(p: { childName: string; date: string; time: string; re
         ],
       },
       // 2026-12-10 (H1, อนุมัติ 24 พ.ย.): เด็กที่มาครั้งแรก กรอกประวัติล่วงหน้าได้เลย
-      footer: {
-        type: "box",
-        layout: "vertical",
-        contents: [
-          {
-            type: "button",
-            style: "secondary",
-            height: "sm",
-            action: { type: "uri", label: "มาครั้งแรก? ลงทะเบียนล่วงหน้า", uri: `${env.emrPublicUrl}/r` },
-          },
-        ],
-      },
+      // แบบ ข (20 Dec 2026): "มาครั้งแรก" → a green button with the booked names filled in;
+      // "เคยมาแล้ว" needs no pre-registration, so no button.
+      ...(p.visitType === "returning"
+        ? {}
+        : {
+            footer: {
+              type: "box",
+              layout: "vertical",
+              contents: [
+                p.visitType === "new"
+                  ? {
+                      type: "button",
+                      style: "primary",
+                      color: "#12B886",
+                      height: "sm",
+                      action: { type: "uri", label: "📝 ลงทะเบียนประวัติล่วงหน้า", uri: p.preregLink ?? `${env.emrPublicUrl}/r` },
+                    }
+                  : {
+                      type: "button",
+                      style: "secondary",
+                      height: "sm",
+                      action: { type: "uri", label: "มาครั้งแรก? ลงทะเบียนล่วงหน้า", uri: p.preregLink ?? `${env.emrPublicUrl}/r` },
+                    },
+              ],
+            },
+          }),
     },
   };
 }
@@ -135,6 +162,23 @@ booking.get("/liff/book", (c) => {
   .cancel-btn { padding:8px 12px; border-radius:8px; border:1px solid #dc2626; background:#fff; color:#dc2626; font-size:14px; white-space:nowrap; }
   .cancel-btn:disabled { opacity:.5; }
   .hint { font-size:12px; color:#6b7280; margin-top:6px; }
+  /* แบบ ข (20 Dec 2026) */
+  .vt { display:flex; gap:8px; }
+  .vt-btn { flex:1; padding:11px 8px; border-radius:10px; border:2px solid #14b8a6; background:#fff; color:#0f766e; font-size:15px; font-weight:700; }
+  .vt-btn.active { background:#14b8a6; color:#fff; }
+  .linkbtn { margin-top:8px; padding:8px 12px; border-radius:8px; border:none; background:#ccfbf1; color:#0f766e; font-size:14px; font-weight:700; }
+  .sheet { position:fixed; inset:0; background:#fff; padding:16px; overflow-y:auto; z-index:10; }
+  .sheet[hidden] { display:none; }
+  .sheet-top { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:17px; color:#0f766e; border-bottom:1px solid #e5e7eb; padding-bottom:10px; }
+  .x { padding:6px 12px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; font-size:15px; color:#334155; }
+  .kid { border:1.5px solid #99f6e4; border-radius:12px; padding:12px; margin-top:12px; background:#f0fdfa; }
+  .kid-hn { font-size:22px; font-weight:700; color:#0f766e; letter-spacing:1px; margin:2px 0 8px; }
+  .kid .vt-btn { font-size:14px; padding:8px; }
+  .ask { margin-top:14px; background:#fff7ed; border:1.5px solid #fdba74; border-radius:12px; padding:10px 12px; font-size:14px; }
+  .qrcard { margin:16px auto 0; max-width:300px; border:2px solid #14b8a6; border-radius:16px; padding:14px; text-align:center; }
+  .qrcard svg { width:200px; height:200px; }
+  .empty { background:#f1f5f9; border-radius:12px; padding:14px; margin-top:14px; font-size:15px; line-height:1.6; }
+  .go { display:block; text-align:center; text-decoration:none; padding:14px; background:#12b886; color:#fff; border-radius:10px; font-size:16px; font-weight:700; margin-top:12px; }
 </style>
 </head>
 <body>
@@ -152,19 +196,38 @@ booking.get("/liff/book", (c) => {
     <div class="times" id="times"></div>
   </div>
   <div class="card">
+    <label style="margin-top:0">เคยมาคลินิกบ้านเด็กแล้วหรือยัง *</label>
+    <div class="vt">
+      <button type="button" class="vt-btn" data-vt="returning">เคยมาแล้ว</button>
+      <button type="button" class="vt-btn" data-vt="new">มาครั้งแรก</button>
+    </div>
     <label>ชื่อเด็ก (ไม่ต้องใส่ ด.ช./ด.ญ.)</label>
     <input id="firstName" placeholder="ชื่อจริง เช่น ภูผา" />
     <label>นามสกุล</label>
     <input id="lastName" placeholder="นามสกุล เช่น ใจดี" />
     <label>ชื่อเล่น (ถ้ามี)</label>
     <input id="nickName" placeholder="เช่น ภู" />
+    <div id="hnBox" style="display:none">
+      <label>เลข HN (ถ้าจำได้)</label>
+      <input id="hn" inputmode="numeric" maxlength="20" placeholder="เช่น 690123" />
+      <button type="button" class="linkbtn" id="hnHelp">🔎 จำ HN ไม่ได้? กดดูเลข HN</button>
+      <div class="hint">ไม่ใส่ก็จองได้ เจ้าหน้าที่จะค้นให้ค่ะ</div>
+    </div>
+    <div id="newHint" class="hint" style="display:none">จองเสร็จแล้ว กรอกประวัติล่วงหน้าต่อได้เลย (ชื่อจะเติมให้)</div>
     <label>เหตุผล</label>
     <select id="reason">
       <option value="รับวัคซีน">รับวัคซีน</option>
       <option value="ไม่สบาย">ไม่สบาย</option>
     </select>
+    <label>ข้อความถึงคลินิก (ถ้ามี)</label>
+    <input id="note" maxlength="300" placeholder="เช่น ไอ 3 วัน" />
     <button class="submit" id="submitBtn" disabled>ยืนยันการจอง</button>
     <div id="status"></div>
+  </div>
+
+  <div class="sheet" id="sheet" hidden>
+    <div class="sheet-top"><b id="sheetTitle">เลข HN ของเด็กในบัญชีนี้</b><button type="button" class="x" id="sheetClose">✕ ปิด</button></div>
+    <div id="sheetBody"></div>
   </div>
 
 <script>
@@ -233,8 +296,109 @@ function childNameText() {
   return first + ' ' + val('lastName') + (nick ? ' น้อง' + nick : '');
 }
 function updateSubmit() {
-  document.getElementById('submitBtn').disabled = !(selectedDate && selectedTime && val('firstName') && val('lastName'));
+  document.getElementById('submitBtn').disabled = !(selectedDate && selectedTime && visitType && val('firstName') && val('lastName'));
 }
+
+// แบบ ข (Dr. Yai 20 Dec 2026): เคยมาแล้ว / มาครั้งแรก, HN, and the HN + QR card page.
+let visitType = null;
+document.querySelectorAll('.vt-btn[data-vt]').forEach((b) => b.addEventListener('click', () => {
+  visitType = b.dataset.vt;
+  document.querySelectorAll('.vt-btn[data-vt]').forEach((x) => x.classList.toggle('active', x === b));
+  document.getElementById('hnBox').style.display = visitType === 'returning' ? 'block' : 'none';
+  document.getElementById('newHint').style.display = visitType === 'new' ? 'block' : 'none';
+  updateSubmit();
+}));
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+const kidName = (k) => (k.prefix ? k.prefix + ' ' : '') + k.first_name + ' ' + k.last_name;
+function closeSheet() { document.getElementById('sheet').hidden = true; }
+document.getElementById('sheetClose').addEventListener('click', closeSheet);
+function showKids(kids) {
+  document.getElementById('sheetTitle').textContent = 'เลข HN ของเด็กในบัญชีนี้';
+  const body = document.getElementById('sheetBody');
+  body.innerHTML = '';
+  if (!kids.length) {
+    const box = el('div', 'empty');
+    box.appendChild(el('div', '', '🔍 ยังไม่พบเด็กที่ผูกกับบัญชี LINE นี้'));
+    box.appendChild(el('div', '', '✅ เว้นช่อง HN ว่างได้เลย จองได้ตามปกติ เจ้าหน้าที่จะค้นทะเบียนให้ตอนมาถึง และผูกบัญชีให้ ครั้งหน้าจะดู HN ที่นี่ได้ค่ะ'));
+    body.appendChild(box);
+    const back = el('button', 'submit', '← กลับไปกรอกต่อ');
+    back.onclick = closeSheet;
+    body.appendChild(back);
+    return;
+  }
+  kids.forEach((k) => {
+    const box = el('div', 'kid');
+    const name = el('div', '');
+    name.appendChild(el('b', '', kidName(k)));
+    if (k.nickname) name.appendChild(document.createTextNode(' (' + k.nickname + ')'));
+    box.appendChild(name);
+    box.appendChild(el('div', 'kid-hn', 'HN ' + k.hn));
+    const row = el('div', 'vt');
+    const use = el('button', 'vt-btn active', 'ใช้เลขนี้');
+    use.type = 'button';
+    use.onclick = () => {
+      document.getElementById('firstName').value = k.first_name;
+      document.getElementById('lastName').value = k.last_name;
+      document.getElementById('nickName').value = k.nickname || '';
+      document.getElementById('hn').value = k.hn;
+      closeSheet();
+      updateSubmit();
+    };
+    row.appendChild(use);
+    if (k.qr) {
+      const card = el('button', 'vt-btn', '📇 ดูบัตร QR');
+      card.type = 'button';
+      card.onclick = () => showCard(k, kids);
+      row.appendChild(card);
+    }
+    box.appendChild(row);
+    body.appendChild(box);
+  });
+  const ask = el('div', 'ask');
+  ask.appendChild(el('b', '', '💡 ต้องการบัตร QR เก็บไว้ไหม?'));
+  ask.appendChild(el('div', '', 'กด "ดูบัตร QR" แล้วบันทึกรูปไว้ในมือถือ ครั้งหน้ายื่นให้เจ้าหน้าที่สแกนได้เลยค่ะ'));
+  body.appendChild(ask);
+}
+function showCard(k, kids) {
+  document.getElementById('sheetTitle').textContent = '📇 บัตรคนไข้';
+  const body = document.getElementById('sheetBody');
+  body.innerHTML = '';
+  const card = el('div', 'qrcard');
+  card.appendChild(el('div', '', '🦕 คลินิกบ้านเด็ก'));
+  const qr = el('div', '');
+  qr.innerHTML = k.qr; // SVG made by our server from the card token
+  card.appendChild(qr);
+  card.appendChild(el('div', '', kidName(k)));
+  card.appendChild(el('div', 'kid-hn', 'HN ' + k.hn));
+  body.appendChild(card);
+  body.appendChild(el('div', 'hint', '👆 กดค้างที่บัตร หรือแคปหน้าจอ เพื่อบันทึกรูปไว้ ครั้งหน้ายื่นให้เจ้าหน้าที่สแกนค่ะ'));
+  const back = el('button', 'submit', '← กลับไปรายชื่อ');
+  back.onclick = () => showKids(kids);
+  body.appendChild(back);
+  const done = el('button', 'x', '✕ ปิด กลับไปกรอกต่อ');
+  done.style.width = '100%';
+  done.style.marginTop = '8px';
+  done.onclick = closeSheet;
+  body.appendChild(done);
+}
+document.getElementById('hnHelp').addEventListener('click', async () => {
+  document.getElementById('sheet').hidden = false;
+  document.getElementById('sheetTitle').textContent = 'เลข HN ของเด็กในบัญชีนี้';
+  document.getElementById('sheetBody').textContent = 'กำลังโหลด...';
+  try {
+    const res = await fetch('/liff/api/my-children', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken: liff.getAccessToken() }),
+    });
+    const data = await res.json();
+    showKids(res.ok ? (data.children || []) : []);
+  } catch (e) { showKids([]); }
+});
 ['firstName', 'lastName', 'nickName'].forEach((id) => document.getElementById(id).addEventListener('input', updateSubmit));
 
 // ยกเลิกจองของฉัน (Dr. Yai 13 Dec 2026): like the KWH dental system — a parent who booked the
@@ -314,6 +478,12 @@ async function submitBooking() {
         date: selectedDate,
         time: selectedTime,
         reason: document.getElementById('reason').value,
+        visitType,
+        hn: visitType === 'returning' ? val('hn') : '',
+        note: val('note'),
+        firstName: val('firstName'),
+        lastName: val('lastName'),
+        nickName: val('nickName'),
       }),
     });
     const data = await res.json();
@@ -327,6 +497,14 @@ async function submitBooking() {
     statusEl.textContent = 'จองสำเร็จ! กำลังส่งข้อความยืนยัน...';
     if (liff.isInClient()) {
       await liff.sendMessages([data.confirmationFlex || { type: 'text', text: data.confirmationText }]);
+    }
+    if (data.preregUrl) {
+      // มาครั้งแรก: go straight on to the pre-registration form, names already filled in.
+      statusEl.textContent = '✅ จองสำเร็จแล้วค่ะ ขั้นต่อไป (ไม่บังคับ แต่ช่วยให้ไม่ต้องรอนาน):';
+      const go = el('a', 'go', '📝 ลงทะเบียนประวัติล่วงหน้าเลย');
+      go.href = data.preregUrl;
+      statusEl.appendChild(go);
+      return;
     }
     setTimeout(() => liff.closeWindow(), 1200);
   } catch (e) {
@@ -389,6 +567,24 @@ booking.post("/liff/api/cancel", async (c) => {
     return c.json({ error: "not_found", message: "ไม่พบการจองนี้ หรือยกเลิกไปแล้วค่ะ" }, 404);
   }
   return c.json({ ok: true });
+});
+
+// ---- แบบ ข (Yai อนุมัติ 20 Dec 2026): จำ HN ไม่ได้ → the children linked to this LINE account ----
+// Only after LINE verifies the access token; the clinic linked these children at the desk.
+booking.post("/liff/api/my-children", async (c) => {
+  const { uid } = await liffUser(c);
+  if (!uid) return c.json({ error: "not_line", message: "กรุณาเปิดหน้านี้ผ่านแอป LINE ค่ะ" }, 401);
+  const kids = await childrenFor(uid);
+  return c.json({
+    children: kids.map((k) => ({
+      hn: k.hn,
+      prefix: k.prefix,
+      first_name: k.first_name,
+      last_name: k.last_name,
+      nickname: k.nickname,
+      qr: k.card ? cardQrSvg(k.card) : "",
+    })),
+  });
 });
 
 // ---- GET /liff/api/slots ----
@@ -488,6 +684,8 @@ booking.post("/liff/api/book", async (c) => {
   if (reason !== "รับวัคซีน" && reason !== "ไม่สบาย") {
     return c.json({ error: "invalid_reason" }, 400);
   }
+  const extras = parseBookingExtras(body as Record<string, unknown>);
+  if ("error" in extras) return c.json(extras, 400);
 
   const bookingDate = new Date(date);
   const dow = bookingDate.getDay() as number;
@@ -536,6 +734,10 @@ booking.post("/liff/api/book", async (c) => {
       booking_time: time,
       reason,
       status: "confirmed",
+      // แบบ ข: only what was sent, so an old cached page books as before
+      ...(extras.visit_type ? { visit_type: extras.visit_type } : {}),
+      ...(extras.hn ? { hn: extras.hn } : {}),
+      ...(extras.note ? { note: extras.note } : {}),
     })
     .select()
     .single();
@@ -550,9 +752,19 @@ booking.post("/liff/api/book", async (c) => {
     return c.json({ error: insertErr.message }, 500);
   }
 
+  const parts = body as { firstName?: unknown; lastName?: unknown; nickName?: unknown };
+  const word = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const [first0 = "", ...rest] = childName.trim().split(/\s+/);
+  const preregLink = preregUrl(
+    env.emrPublicUrl,
+    word(parts.firstName) || first0,
+    word(parts.lastName) || (rest.filter((w) => !w.startsWith("น้อง")).join(" ")),
+    word(parts.nickName)
+  );
   return c.json({
     ok: true,
     booking: inserted,
+    preregUrl: extras.visit_type === "new" ? preregLink : null,
     confirmationText:
       `✅ จองคิวสำเร็จ\n` +
       `เด็ก: ${inserted.child_name}\n` +
@@ -565,6 +777,10 @@ booking.post("/liff/api/book", async (c) => {
       date: inserted.booking_date,
       time: inserted.booking_time,
       reason: inserted.reason,
+      hn: extras.hn,
+      note: extras.note,
+      visitType: extras.visit_type,
+      preregLink,
     }),
   });
 });

@@ -96,6 +96,14 @@ git push
   (frees the slot; EMR desk list hides it, EMR 0125). POST /liff/api/my-bookings, /liff/api/cancel take the LIFF
   access token, never a bare userId: `lineUserFromAccessToken` (LINE verify, client_id = LIFF_ID before "-").
   already_booked message now says: cancel the old one first, then book again (like KWH dental)
+### server/src/services/lineChildren.ts + routes/booking.ts — แบบ ข (2026-12-20, approved by Yai)
+- LIFF form asks เคยมาแล้ว / มาครั้งแรก (required), HN (optional), ข้อความถึงคลินิก → bookings.visit_type/hn/note
+  (db/2026-12-20_bookings_visit_hn_note.sql; written only when sent, so old cached pages still book)
+- "🔎 จำ HN ไม่ได้?" → POST /liff/api/my-children (LIFF token verified) → emr.bridge_line_children_for:
+  only children the desk linked to this LINE account (Doctor01 sends them up). Sheet over the form:
+  ใช้เลขนี้ (fills names + HN) · 📇 บัตร QR (`cardQrSvg`, same "bdk"+token as the printed card) · ✕ ปิด
+- มาครั้งแรก: after booking a green "📝 ลงทะเบียนประวัติล่วงหน้าเลย" → `preregUrl` = /r?fn=&ln=&nn= (names prefilled);
+  Flex footer the same; เคยมาแล้ว → no prereg button. Web page only, no LINE quota
 ### server/src/routes/
 - `public.ts` — GET /public/appointment-ics/:id (iPhone .ics) + /public/appointment-gcal/:id
   (302 → Google Calendar; exists because LINE caps URIs at 1000 chars). UUID-only, future appts only
