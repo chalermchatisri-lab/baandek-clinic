@@ -9,6 +9,7 @@ import {
   buildEmergencyExpiryMessage,
 } from "../services/stock";
 import { publishPendingPosts } from "../services/facebook";
+import { bangkokToday, buildDigestBills, buildDigestStock, claimToday, getDigest, isFresh } from "../services/morningDigest";
 import { getRichMenuStats, isYyyyMmDd, todayUtc9 } from "../services/lineInsight";
 
 // Internal, non-public routes — called by scheduled infrastructure (GitHub
@@ -23,12 +24,27 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+// The 8:00 stock alert is fired by pg_cron in the same Supabase project (GitHub's scheduled
+// runs arrived 4–8 hours late). pg_cron sends x-cron-token, a random value made inside the
+// database (public.internal_tokens) that only the database and this backend can read — no
+// person ever copies it. Only the stock alert accepts it.
+let cronToken: { value: string; at: number } | null = null;
+async function dbCronToken(): Promise<string> {
+  if (cronToken && Date.now() - cronToken.at < 600_000) return cronToken.value;
+  const { data } = await admin.from("internal_tokens").select("value").eq("key", "cron").maybeSingle();
+  cronToken = { value: data?.value ?? "", at: Date.now() };
+  return cronToken.value;
+}
+
 internalApi.use("/internal/*", async (c, next) => {
   const token = c.req.header("x-internal-token") ?? "";
-  if (!env.internalCronSecret || !timingSafeEqual(token, env.internalCronSecret)) {
-    return c.json({ ok: false, error: "unauthorized" }, 401);
+  if (env.internalCronSecret && timingSafeEqual(token, env.internalCronSecret)) return next();
+  const cron = c.req.header("x-cron-token") ?? "";
+  if (cron && c.req.path === "/internal/stock-alert-run") {
+    const expected = await dbCronToken();
+    if (expected && timingSafeEqual(cron, expected)) return next();
   }
-  await next();
+  return c.json({ ok: false, error: "unauthorized" }, 401);
 });
 
 async function config(key: string): Promise<string | null> {
@@ -48,13 +64,21 @@ internalApi.post("/internal/stock-alert-run", async (c) => {
   const userId = await config("STOCK_ALERT_LINE_USERID");
   if (!userId) return c.json({ ok: true, skipped: "no_target_userid" });
 
-  const items = await getActiveStockItems();
+  // 8:00 สรุปเช้า (23 Dec 2026): from the EMR digest when last night's upload came in —
+  // EMR minimums, "reaching the minimum within 7 days", bills due in 1/3 days; otherwise the
+  // old dashboard-threshold sections. One message a day (a retried cron call sends nothing).
+  const today = bangkokToday();
+  const digest = await getDigest();
   const emergencyItems = await getExpiringEmergencyItems();
-  const sections = [buildStockAlertMessage(items), buildEmergencyExpiryMessage(emergencyItems)].filter(
-    (s): s is string => s !== null,
-  );
+  const sections = (
+    isFresh(digest)
+      ? [buildDigestStock(digest), buildDigestBills(digest, today), buildEmergencyExpiryMessage(emergencyItems)]
+      : [buildStockAlertMessage(await getActiveStockItems()), buildEmergencyExpiryMessage(emergencyItems)]
+  ).filter((s): s is string => s !== null);
   if (sections.length === 0) return c.json({ ok: true, skipped: "all_green" });
-  const text = sections.join("\n\n");
+  if (!(await claimToday(today))) return c.json({ ok: true, skipped: "already_sent_today" });
+  const header = isFresh(digest) ? [`🦕 สรุปเช้านี้ · ${today.slice(8, 10).replace(/^0/, "")}/${today.slice(5, 7)}/${Number(today.slice(0, 4)) + 543}`] : [];
+  const text = [...header, ...sections].join("\n\n");
 
   const sent = await pushMessage(userId, [{ type: "text", text }]);
   return c.json({ ok: sent, sent });
