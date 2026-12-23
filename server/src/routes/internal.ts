@@ -69,11 +69,10 @@ internalApi.post("/internal/stock-alert-run", async (c) => {
   // old dashboard-threshold sections. One message a day (a retried cron call sends nothing).
   const today = bangkokToday();
   const digest = await getDigest();
-  const emergencyItems = await getExpiringEmergencyItems();
   const sections = (
     isFresh(digest)
-      ? [buildDigestStock(digest), buildDigestBills(digest, today), buildEmergencyExpiryMessage(emergencyItems)]
-      : [buildStockAlertMessage(await getActiveStockItems()), buildEmergencyExpiryMessage(emergencyItems)]
+      ? [buildDigestStock(digest), buildDigestBills(digest, today)] // ยาฉุกเฉิน: 0 left / 7-day expiry, from the EMR
+      : [buildStockAlertMessage(await getActiveStockItems()), buildEmergencyExpiryMessage(await getExpiringEmergencyItems())]
   ).filter((s): s is string => s !== null);
   if (sections.length === 0) return c.json({ ok: true, skipped: "all_green" });
   if (!(await claimToday(today))) return c.json({ ok: true, skipped: "already_sent_today" });

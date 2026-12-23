@@ -28,6 +28,8 @@ describe("morning digest", () => {
     expect(t).toContain("ค่าประมาณ");
     expect(t).toContain("🔴 ต่ำกว่าขั้นต่ำแล้ว\n• oseltamivir susp — เหลือ 1 / ขั้นต่ำ 2");
     expect(buildDigestStock({ ...digest, below: [], soon: [] })).toBeNull();
+    expect(buildDigestStock({ ...digest, below: [], soon: [], expiring: [{ name: "Adrenaline", expiry: "2026-12-30" }] }))
+      .toBe("⚠️ ยาฉุกเฉินใกล้หมดอายุ (ภายใน 7 วัน)\n• Adrenaline — หมดอายุ 30 ธ.ค. 2569");
   });
   test("bills: tomorrow and in 3 days; the DK/Zuellig round is one line", () => {
     const t = buildDigestBills(digest, "2026-12-23")!;
@@ -38,6 +40,12 @@ describe("morning digest", () => {
     expect(t2).toContain("• อีก 3 วัน ศ. 25 ธ.ค. · รอบเก็บ DKSH / ซิลลิคฟาร์ม่า · 2 บิล 9,340.50");
     expect(buildDigestBills(digest, "2026-12-27")!).toContain("• อีก 3 วัน 30 ธ.ค. · ร้าน B · 3,400.00");
     expect(buildDigestBills(digest, "2026-12-10")).toBeNull();
+  });
+  test("EMR 0162: held items become one count line", () => {
+    const t = buildDigestStock({ ...digest, ordered: 9, later: 3 })!;
+    expect(t).toContain("🔴 ต่ำกว่าขั้นต่ำ (ยังไม่ได้สั่ง)");
+    expect(t).toContain("🛒 สั่งแล้ว รอของ 9 รายการ · 📅 รอสั่งรอบหน้า 3 รายการ (ไม่แสดง)");
+    expect(buildDigestStock({ ...digest, below: [], soon: [], ordered: 4, later: 0 })).toBeNull();
   });
   test("a digest older than 40 hours is not used", () => {
     expect(isFresh(digest, new Date("2026-12-24T01:00:00Z"))).toBe(true);

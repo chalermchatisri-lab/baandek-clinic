@@ -8,6 +8,11 @@ export type Digest = {
   generated_at: string;
   below: { name: string; unit: string; qty: number; min: number }[];
   soon: { name: string; unit: string; qty: number; min: number; per_day: number; days: number }[];
+  /** ยาฉุกเฉิน whose nearest lot expires within 7 days (absent in digests before 23dec-e). */
+  expiring?: { name: string; expiry: string }[];
+  /** How many items would alert but are 🛒 ordered / 📅 waiting for the next round (EMR 0162). */
+  ordered?: number;
+  later?: number;
   bills: { supplier: string; invoice_no: string; amount: number; due_on: string; collect_on: string; round: boolean }[];
 };
 
@@ -53,8 +58,13 @@ export function buildDigestStock(d: Digest): string | null {
     );
   }
   if (d.below.length) {
-    parts.push("🔴 ต่ำกว่าขั้นต่ำแล้ว\n" + capped(d.below.map((i) => `• ${i.name} — เหลือ ${num(i.qty)} / ขั้นต่ำ ${num(i.min)}`)).join("\n"));
+    parts.push((d.ordered !== undefined ? "🔴 ต่ำกว่าขั้นต่ำ (ยังไม่ได้สั่ง)\n" : "🔴 ต่ำกว่าขั้นต่ำแล้ว\n") + capped(d.below.map((i) => `• ${i.name} — เหลือ ${num(i.qty)} / ขั้นต่ำ ${num(i.min)}`)).join("\n"));
   }
+  if (d.expiring?.length) {
+    parts.push("⚠️ ยาฉุกเฉินใกล้หมดอายุ (ภายใน 7 วัน)\n" + d.expiring.map((i) => `• ${i.name} — หมดอายุ ${thaiDay(i.expiry)} ${Number(i.expiry.slice(0, 4)) + 543}`).join("\n"));
+  }
+  const held = [d.ordered ? `🛒 สั่งแล้ว รอของ ${d.ordered} รายการ` : "", d.later ? `📅 รอสั่งรอบหน้า ${d.later} รายการ` : ""].filter(Boolean);
+  if (parts.length && held.length) parts.push(`${held.join(" · ")} (ไม่แสดง)`);
   return parts.length ? parts.join("\n\n") : null;
 }
 
