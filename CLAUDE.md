@@ -104,6 +104,15 @@ git push
   ใช้เลขนี้ (fills names + HN) · 📇 บัตร QR (`cardQrSvg`, same "bdk"+token as the printed card) · ✕ ปิด
 - มาครั้งแรก: after booking a green "📝 ลงทะเบียนประวัติล่วงหน้าเลย" → `preregUrl` = /r?fn=&ln=&nn= (names prefilled);
   Flex footer the same; เคยมาแล้ว → no prereg button. Web page only, no LINE quota
+### server/src/services/morningDigest.ts — สรุปเช้า 8:00 ถึงหมอกัลยา (2026-12-23, approved by Yai)
+- EMR (Doctor01) uploads `public.emr_stock_digest` with its 20:00 stock sync (`sync_emr_digest`, service role).
+  `/internal/stock-alert-run` builds 📦 จะถึงขั้นต่ำใน 7 วัน (30-day rate, an estimate) · 🔴 ต่ำกว่าขั้นต่ำ ·
+  💰 บิล 1/3 วันก่อนรอบเก็บ (DKSH/ซิลลิคฟาร์ม่า = ศุกร์สุดท้ายของเดือน, one line) + ยา Emergency; falls back to the
+  old dashboard sections when the digest is >40 h old. Once per Bangkok day (`stock_alert_claim_day`).
+- Fired by Supabase pg_cron 01:00 + 01:10 UTC (x-cron-token from `public.internal_tokens`, made in the DB); the
+  GitHub schedule (4–8 h late) was removed — workflow_dispatch kept for manual runs
+- `public.appointment_search_rows(p_token)` — jsonb array for the Apps Script "BAANDEK Appointment Search"
+  (token in its Script Properties, only the SHA-256 here)
 ### server/src/routes/
 - `public.ts` — GET /public/appointment-ics/:id (iPhone .ics) + /public/appointment-gcal/:id
   (302 → Google Calendar; exists because LINE caps URIs at 1000 chars). UUID-only, future appts only
