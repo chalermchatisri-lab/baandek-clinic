@@ -12,7 +12,7 @@ as $$
   select a.appt_date, a.time_slot, coalesce(p.hn, a.hn), p.full_name, p.nickname, a.purpose_raw, p.phone
   from public.appointments a
   left join public.patients p on p.id = a.patient_id
-  where encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex') = '__TOKEN_SHA256__'
+  where encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex') = '0e2b7b709ccc7cbb889b8eebce6ff96f5a28eb88a55220ce6d3bf094ed1d59d4'
     and a.status <> 'cancelled'
   order by a.appt_date, a.time_slot;
 $$;
