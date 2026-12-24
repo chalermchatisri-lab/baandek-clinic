@@ -351,7 +351,12 @@ export async function buildStaffTimeReply(input: string, userId: string): Promis
     const isForm = FORM.test(t);
     const isLeave = !isConfirm && !isCancel && !isKeep && !isForm && LEAVE.exec(t);
     if (!isConfirm && !isKeep && !isCancel && !isForm && !isLeave) return null;
-    const ctx = await ctxFor(userId);
+    // Who is asking: if the cloud cannot say, answer as the usual bot — a parent who types
+    // "ลา…" must never get a staff-system error.
+    const ctx = await ctxFor(userId).catch((err) => {
+      console.error("staff ctx failed", err);
+      return null;
+    });
     if (!ctx) return null; // not a staff account: "ลาก่อนนะคะ" and the like go to the bot as before
     if (isKeep) return [text("ไม่ยกเลิกค่ะ วันลายังอยู่ตามเดิม")];
     if (isForm) return [card("📝 แจ้งลา / ดูวันลา", [{ text: "ติ๊กวันและคาบที่จะลา หรือเอาติ๊กออกเพื่อยกเลิก (ลิงก์ใช้ได้ 30 นาที)" }], formButton(await formLink(userId)))];

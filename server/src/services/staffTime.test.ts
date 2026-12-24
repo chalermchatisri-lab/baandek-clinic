@@ -94,6 +94,11 @@ describe("the bot", () => {
     expect(await buildStaffTimeReply("ลาพรุ่งนี้", "Uparent")).toBeNull();
   });
 
+  it("if the cloud cannot answer, a 'ลา…' message goes to the usual bot", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "relation does not exist" } });
+    expect(await buildStaffTimeReply("ลาพรุ่งนี้", "Uparent")).toBeNull();
+  });
+
   it("check-in: not linked, then done", async () => {
     rpc.mockResolvedValueOnce({ data: { ok: false, reason: "not_linked" }, error: null });
     const a = await buildStaffTimeReply("🕘 ลงเวลา #ab12cd34", "U1");
