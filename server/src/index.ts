@@ -6,6 +6,7 @@ import { booking } from "./routes/booking";
 import { publicApi } from "./routes/public";
 import { internalApi } from "./routes/internal";
 import { prereg } from "./routes/prereg";
+import { staffLeave } from "./routes/staffLeave";
 import { env } from "./lib/env";
 
 const app = new Hono();
@@ -16,6 +17,7 @@ app.route("/", booking);
 app.route("/", publicApi);
 app.route("/", internalApi);
 app.route("/", prereg);
+app.route("/", staffLeave);
 app.get("/", (c) => c.text("BAANDEK bot API"));
 
 export default { port: env.port, fetch: app.fetch };

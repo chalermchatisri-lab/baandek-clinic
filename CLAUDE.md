@@ -113,6 +113,14 @@ git push
   GitHub schedule (4–8 h late) was removed — workflow_dispatch kept for manual runs
 - `public.appointment_search_rows(p_token)` — jsonb array for the Apps Script "BAANDEK Appointment Search"
   (token in its Script Properties, only the SHA-256 here)
+### server/src/services/staffTime.ts + routes/staffLeave.ts — ลงเวลา + แจ้งลา จนท. (2026-12-24, approved by Yai)
+- Only LINE accounts tied to a staff member (EMR 0164, cloud emr.bridge_time_*); others fall through.
+  "🕘 ลงเวลา #code" (QR on the EMR ลงเวลา page, 5-min codes) → `bridge_time_checkin` · "ลงทะเบียน จนท. 123456" →
+  `bridge_time_link` · "ลา …" → `parseLeaveText`/`resolveLeave` → `bridge_time_leave_set` (unclear → quick reply /
+  tick form) · "ยกเลิกลา …" → confirm → cancel (until the period starts). All Reply = free.
+- GET /staff/leave?t= (30-min token, `bridge_time_form_token`) + POST /staff/api/leave-ctx, /staff/api/leave-set
+- POST /internal/staff-pay-send (x-cron-token): approved pay summaries → Push to that person (6/month).
+  Fired by a trigger on emr.bridge_time_pay + pg_cron 'staff-pay-retry' 01:20 UTC (db/2026-12-24_staff_pay.sql)
 ### server/src/routes/
 - `public.ts` — GET /public/appointment-ics/:id (iPhone .ics) + /public/appointment-gcal/:id
   (302 → Google Calendar; exists because LINE caps URIs at 1000 chars). UUID-only, future appts only

@@ -11,6 +11,7 @@ import {
 import { publishPendingPosts } from "../services/facebook";
 import { bangkokToday, buildDigestBills, buildDigestStock, claimToday, getDigest, isFresh } from "../services/morningDigest";
 import { getRichMenuStats, isYyyyMmDd, todayUtc9 } from "../services/lineInsight";
+import { sendStaffPay } from "../services/staffTime";
 
 // Internal, non-public routes — called by scheduled infrastructure (GitHub
 // Actions cron), never by a browser or LINE. Guarded by a shared secret
@@ -27,7 +28,7 @@ function timingSafeEqual(a: string, b: string): boolean {
 // The 8:00 stock alert is fired by pg_cron in the same Supabase project (GitHub's scheduled
 // runs arrived 4–8 hours late). pg_cron sends x-cron-token, a random value made inside the
 // database (public.internal_tokens) that only the database and this backend can read — no
-// person ever copies it. Only the stock alert accepts it.
+// person ever copies it. Only the stock alert and the staff pay messages accept it.
 let cronToken: { value: string; at: number } | null = null;
 async function dbCronToken(): Promise<string> {
   if (cronToken && Date.now() - cronToken.at < 600_000) return cronToken.value;
@@ -40,7 +41,7 @@ internalApi.use("/internal/*", async (c, next) => {
   const token = c.req.header("x-internal-token") ?? "";
   if (env.internalCronSecret && timingSafeEqual(token, env.internalCronSecret)) return next();
   const cron = c.req.header("x-cron-token") ?? "";
-  if (cron && c.req.path === "/internal/stock-alert-run") {
+  if (cron && (c.req.path === "/internal/stock-alert-run" || c.req.path === "/internal/staff-pay-send")) {
     const expected = await dbCronToken();
     if (expected && timingSafeEqual(cron, expected)) return next();
   }
@@ -123,5 +124,20 @@ internalApi.post("/internal/facebook-post-run", async (c) => {
     const message = err instanceof Error ? err.message : String(err);
     console.error("facebook-post-run failed:", message);
     return c.json({ error: message }, 500);
+  }
+});
+
+// ---- POST /internal/staff-pay-send ----
+// ลงเวลา จนท. (Dr. Yai 24 Dec 2026, EMR 0164): when หมอกัลยา approves a person's half-month
+// round in the EMR, Doctor01 puts the summary in emr.bridge_time_pay; a database trigger calls
+// this at once (and pg_cron once a morning as a retry). Each goes as a Push to that person only.
+internalApi.post("/internal/staff-pay-send", async (c) => {
+  try {
+    const r = await sendStaffPay(pushMessage);
+    return c.json({ ok: true, ...r });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("staff-pay-send failed:", message);
+    return c.json({ ok: false, error: message }, 500);
   }
 });

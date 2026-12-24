@@ -1,5 +1,6 @@
 import { admin } from "../lib/supabase";
 import { QUEUE_CMD, buildQueueStatusReply } from "./phoneQueue";
+import { buildStaffTimeReply } from "./staffTime";
 import { env } from "../lib/env";
 import { detectIntent } from "./intent";
 import { buildVaccineAdvice, DOCTOR_REFERRAL, buildAgeGroupVaccineList, buildAgeCardFlex, BRAND_GREEN, BRAND_GREEN_DARK, BRAND_CREAM, TEXT_DARK, TEXT_MUTED } from "./vaccine";
@@ -570,6 +571,13 @@ export async function buildReplyMessages(text: string, channel: Channel, userId?
   if (channel === "line" && userId && /^\s*เบิกนม\s*$/.test(text)) {
     const milk = await buildMilkLinkReply(userId);
     if (milk) return milk;
+  }
+
+  // 2026-12-24 ลงเวลา + แจ้งลา จนท. (อนุมัติโดยหมอใหญ่ 24 ธ.ค., EMR 0164): "🕘 ลงเวลา #รหัส" จาก QR,
+  // "ลงทะเบียน จนท. ……", "ลา …", "ยกเลิกลา …" — เฉพาะบัญชี LINE ที่ผูกกับ จนท. · คนอื่นตอบตามปกติ
+  if (channel === "line" && userId) {
+    const staff = await buildStaffTimeReply(text, userId);
+    if (staff) return staff as ReplyMessage[];
   }
 
   // 2026-12-11 ถามคิวผ่าน LINE (อนุมัติโดยหมอใหญ่ 11 ธ.ค.): "ติดตามคิว #รหัส" จาก QR หน้าลงทะเบียน
