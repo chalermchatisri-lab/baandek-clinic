@@ -86,7 +86,7 @@ function draw(){
   const cells=["am","pm"].map(p=>{const sl=s.find(x=>x.work_date===d&&x.period===p);const lv=l.find(x=>x.work_date===d&&x.period===p);
    if(!sl&&!lv)return null;const k=d+"|"+p;start[k]=!!lv;const dis=lv&&!lv.can_cancel||!sl&&lv;
    return '<label><input type="checkbox" data-k="'+k+'"'+(lv?" checked":"")+(dis?" disabled":"")+'><span class="t">'+((sl||lv).label.replace(/^(เช้า|บ่าย) /,""))+(dis?" (เริ่มแล้ว)":"")+'</span></label>'});
-  if(cells.every(x=>!x)){closed.push(d);continue}flush();
+  if(cells.every(x=>!x)){if(d!==ctx.today)closed.push(d);continue}flush();
   html+="<tr><td>"+dl(d)+"</td><td>"+(cells[0]||'<span class="off">—</span>')+"</td><td>"+(cells[1]||'<span class="off">—</span>')+"</td></tr>"}
  flush();html+="</table>";$("list").innerHTML=html;
  document.querySelectorAll("input[type=checkbox]").forEach(b=>b.onchange=count);count()}
