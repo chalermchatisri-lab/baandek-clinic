@@ -12,7 +12,11 @@ import { PUBLIC_BASE_URL } from "./calendar";
 // The data lives in the cloud's emr.bridge_time_* tables; Doctor01 copies it down every minute.
 
 export const CHECKIN_CMD = /^\s*(?:🕘\s*)?ลงเวลา\s*#\s*([0-9a-z]{6,12})\s*$/i;
-export const LINK_CMD = /^\s*ลงทะเบียน\s*จนท\.?\s*(\d{6})\s*$/;
+// "ลงทะเบียน จนท. 123456" — also จท / จ.น.ท. / เจ้าหน้าที่, Thai digits, spaces or dashes inside the code
+// (24 Dec 2026: staff typed "ลงทะเบียน จท7645432"). A code that is not 6 digits gets a hint, not a try.
+export const LINK_CMD = /^\s*ลงทะเบียน\s*(?:จ\.?\s*น\.?\s*ท|จ\.?\s*ท|เจ้าหน้าที่)\.?\s*([0-9๐-๙][0-9๐-๙\s-]*)\s*$/;
+export const linkDigits = (raw: string): string =>
+  raw.replace(/[๐-๙]/g, (c) => String(c.charCodeAt(0) - 0x0e50)).replace(/[\s-]/g, "");
 const CONFIRM_CANCEL = /^\s*ยืนยันยกเลิก(?:วัน)?ลา\s*(.*)$/s;
 const KEEP_LEAVE = /^\s*ไม่ยกเลิก(?:วัน)?ลา\s*$/;
 const CANCEL = /^\s*ยกเลิก(?:วัน)?ลา(?!ออก)\s*(.*)$/s;
@@ -344,7 +348,12 @@ export async function buildStaffTimeReply(input: string, userId: string): Promis
     const ck = t.match(CHECKIN_CMD);
     if (ck?.[1]) return await checkin(userId, ck[1]);
     const ln = t.match(LINK_CMD);
-    if (ln?.[1]) return await link(userId, ln[1]);
+    if (ln?.[1]) {
+      const code = linkDigits(ln[1]);
+      if (code.length !== 6)
+        return [text(`รหัสผูก LINE ต้องเป็นตัวเลข 6 หลักค่ะ (ที่พิมพ์มามี ${code.length} หลัก)\nดูรหัสจากหมอกัลยาอีกครั้ง แล้วพิมพ์เช่น\nลงทะเบียน จนท. 123456`)];
+      return await link(userId, code);
+    }
     const isConfirm = CONFIRM_CANCEL.exec(t);
     const isKeep = KEEP_LEAVE.test(t);
     const isCancel = !isConfirm && CANCEL.exec(t);

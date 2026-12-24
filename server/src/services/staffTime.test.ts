@@ -109,6 +109,21 @@ describe("the bot", () => {
     expect(rpc).toHaveBeenLastCalledWith("bridge_time_checkin", { p_line_user_id: "U1", p_code: "ab12cd34" });
   });
 
+  it("link: จท / จนท / เจ้าหน้าที่, Thai digits and spaces; a wrong length gets a hint, not a try", async () => {
+    for (const msg of ["ลงทะเบียน จนท. 123456", "ลงทะเบียน จท123456", "ลงทะเบียนจนท 123 456", "ลงทะเบียน เจ้าหน้าที่ ๑๒๓๔๕๖", "ลงทะเบียน จ.น.ท. 123-456"]) {
+      rpc.mockClear();
+      rpc.mockResolvedValueOnce({ data: { ok: true, nickname: "ต้น", full_name: "มงคล" }, error: null });
+      await buildStaffTimeReply(msg, "U9");
+      expect(rpc, msg).toHaveBeenCalledWith("bridge_time_link", expect.objectContaining({ p_code: "123456" }));
+    }
+    rpc.mockClear();
+    const r = JSON.stringify(await buildStaffTimeReply("ลงทะเบียน จท7645432", "U9"));
+    expect(r).toContain("ต้องเป็นตัวเลข 6 หลัก");
+    expect(r).toContain("มี 7 หลัก");
+    expect(rpc).not.toHaveBeenCalled();
+    expect(await buildStaffTimeReply("ลงทะเบียน", "U9")).toBeNull();
+  });
+
   it("leave: records at once and offers to cancel", async () => {
     rpc.mockResolvedValueOnce({ data: CTX, error: null });
     rpc.mockResolvedValueOnce({ data: { ok: true, added: [{ work_date: "2027-01-05", period: "pm", label: "บ่าย 16–19" }], skipped: [] }, error: null });

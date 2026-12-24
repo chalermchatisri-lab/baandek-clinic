@@ -115,7 +115,7 @@ git push
   (token in its Script Properties, only the SHA-256 here)
 ### server/src/services/staffTime.ts + routes/staffLeave.ts — ลงเวลา + แจ้งลา จนท. (2026-12-24, approved by Yai)
 - Only LINE accounts tied to a staff member (EMR 0164, cloud emr.bridge_time_*); others fall through.
-  "🕘 ลงเวลา #code" (QR on the EMR ลงเวลา page, 5-min codes) → `bridge_time_checkin` · "ลงทะเบียน จนท. 123456" →
+  "🕘 ลงเวลา #code" (QR on the EMR ลงเวลา page, 5-min codes) → `bridge_time_checkin` · "ลงทะเบียน จนท. 123456" (also จท/เจ้าหน้าที่, Thai digits; not 6 digits → hint, no try) →
   `bridge_time_link` · "ลา …" → `parseLeaveText`/`resolveLeave` → `bridge_time_leave_set` (unclear → quick reply /
   tick form) · "ยกเลิกลา …" → confirm → cancel (until the period starts). All Reply = free.
 - GET /staff/leave?t= (30-min token, `bridge_time_form_token`) + POST /staff/api/leave-ctx, /staff/api/leave-set
