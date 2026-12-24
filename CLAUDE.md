@@ -121,6 +121,13 @@ git push
 - GET /staff/leave?t= (30-min token, `bridge_time_form_token`) + POST /staff/api/leave-ctx, /staff/api/leave-set
 - POST /internal/staff-pay-send (x-cron-token): approved pay summaries → Push to that person (6/month).
   Fired by a trigger on emr.bridge_time_pay + pg_cron 'staff-pay-retry' 01:20 UTC (db/2026-12-24_staff_pay.sql)
+### server/src/services/dailySummary.ts + routes/summary.ts — คำสั่ง "สรุป" (2026-12-25, approved by Yai 24 Dec, ข้อ 7)
+- Only หมอใหญ่ + หมอกัลยา (`isViewer`: public.summary_viewers or clinic_config STOCK_ALERT_LINE_USERID); others fall through.
+  "สรุป" → ภาพรวม Flex · "สรุป คนไข้/รายได้/วัคซีน/นัด/จนท/สต็อก" → topic card (yesterday or last open day, vs same weekday
+  last week, month-to-date) + quick-reply topics + "ดูละเอียด" → /summary?t= (30-min public.summary_tokens; tabs, 7/30-day SVG bars)
+- "ลงทะเบียนสรุป 123456" → `summary_link` (code from `select public.summary_link_code_new('label')` in the SQL Editor; 5 tries/day)
+- EMR sends `public.sync_emr_daily` (35 days, numbers only) with its 20:00 stock sync; db/2026-12-25_daily_summary.sql
+- 8:00 stock message for Kallaya is now a Flex card (`morningFlex`) + quick replies; LINE refuses it → old text. All else Reply = free
 ### server/src/routes/
 - `public.ts` — GET /public/appointment-ics/:id (iPhone .ics) + /public/appointment-gcal/:id
   (302 → Google Calendar; exists because LINE caps URIs at 1000 chars). UUID-only, future appts only

@@ -12,6 +12,7 @@ import { publishPendingPosts } from "../services/facebook";
 import { bangkokToday, buildDigestBills, buildDigestStock, claimToday, getDigest, isFresh } from "../services/morningDigest";
 import { getRichMenuStats, isYyyyMmDd, todayUtc9 } from "../services/lineInsight";
 import { sendStaffPay } from "../services/staffTime";
+import { detailUrl, morningFlex, newDetailToken } from "../services/dailySummary";
 
 // Internal, non-public routes — called by scheduled infrastructure (GitHub
 // Actions cron), never by a browser or LINE. Guarded by a shared secret
@@ -77,10 +78,16 @@ internalApi.post("/internal/stock-alert-run", async (c) => {
   ).filter((s): s is string => s !== null);
   if (sections.length === 0) return c.json({ ok: true, skipped: "all_green" });
   if (!(await claimToday(today))) return c.json({ ok: true, skipped: "already_sent_today" });
+  // ข้อ 7 (24 Dec 2026): from the EMR digest the same content goes as a Flex card with a
+  // "ดูละเอียด" link + quick-reply topics (คนไข้ · รายได้ · …), still one push a day.
+  const flex = isFresh(digest)
+    ? morningFlex(buildDigestStock(digest), buildDigestBills(digest, today), today, detailUrl(await newDetailToken(userId), "stock"))
+    : null;
   const header = isFresh(digest) ? [`🦕 สรุปเช้านี้ · ${today.slice(8, 10).replace(/^0/, "")}/${today.slice(5, 7)}/${Number(today.slice(0, 4)) + 543}`] : [];
   const text = [...header, ...sections].join("\n\n");
 
-  const sent = await pushMessage(userId, [{ type: "text", text }]);
+  let sent = await pushMessage(userId, [flex ?? { type: "text", text }]);
+  if (!sent && flex) sent = await pushMessage(userId, [{ type: "text", text }]); // a card LINE refuses → the old text
   return c.json({ ok: sent, sent });
 });
 

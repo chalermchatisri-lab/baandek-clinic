@@ -1,6 +1,7 @@
 import { admin } from "../lib/supabase";
 import { QUEUE_CMD, buildQueueStatusReply } from "./phoneQueue";
 import { buildStaffTimeReply } from "./staffTime";
+import { buildSummaryReply } from "./dailySummary";
 import { env } from "../lib/env";
 import { detectIntent } from "./intent";
 import { buildVaccineAdvice, DOCTOR_REFERRAL, buildAgeGroupVaccineList, buildAgeCardFlex, BRAND_GREEN, BRAND_GREEN_DARK, BRAND_CREAM, TEXT_DARK, TEXT_MUTED } from "./vaccine";
@@ -571,6 +572,13 @@ export async function buildReplyMessages(text: string, channel: Channel, userId?
   if (channel === "line" && userId && /^\s*เบิกนม\s*$/.test(text)) {
     const milk = await buildMilkLinkReply(userId);
     if (milk) return milk;
+  }
+
+  // 2026-12-25 คำสั่ง "สรุป" (อนุมัติโดยหมอใหญ่ 24 ธ.ค., ข้อ 7): เฉพาะหมอใหญ่ + หมอกัลยา
+  // (summary_viewers / STOCK_ALERT_LINE_USERID) · คนอื่นพิมพ์ "สรุป" ตอบตามปกติเหมือนเดิม
+  if (channel === "line" && userId && /สรุป/.test(text)) {
+    const summary = await buildSummaryReply(text, userId);
+    if (summary) return summary as ReplyMessage[];
   }
 
   // 2026-12-24 ลงเวลา + แจ้งลา จนท. (อนุมัติโดยหมอใหญ่ 24 ธ.ค., EMR 0164): "🕘 ลงเวลา #รหัส" จาก QR,
