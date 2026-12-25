@@ -57,7 +57,7 @@ function addDays(iso: string, n: number): string {
   return new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 }
 
-const isOpen = (d: DaySummary) => d.patients.total > 0 || d.revenue.total !== 0;
+const isOpen = (d: DaySummary) => d.patients.total > 0;
 
 /** The day to report: yesterday, or the last day the clinic saw patients before it (closed Monday). */
 export function pickDay(rows: DaySummary[], today: string): DaySummary | null {

@@ -70,7 +70,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const d8=iso=>{const d=new Date(iso+"T00:00:00Z");return TH_D[d.getUTCDay()]+" "+d.getUTCDate()+" "+TH_M[d.getUTCMonth()]};
 const n=x=>Math.round(x).toLocaleString("en-US"),baht=x=>n(x)+" ฿";
 let DATA=null,TAB=(location.hash||"#overview").slice(1),RANGE=7;
-const open=r=>r.patients.total>0||r.revenue.total!==0;
+const open=r=>r.patients.total>0;
 function last(){const rs=DATA.rows.slice().reverse();return rs.find(open)||rs[0]}
 function weekAgo(d){const t=new Date(Date.parse(d.day+"T00:00:00Z")-7*864e5).toISOString().slice(0,10);return DATA.rows.find(r=>r.day===t)}
 function month(d,f){return DATA.rows.filter(r=>r.day.slice(0,7)===d.day.slice(0,7)&&r.day<=d.day).reduce((s,r)=>s+f(r),0)}
