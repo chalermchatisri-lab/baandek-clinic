@@ -68,17 +68,21 @@ export function buildDigestStock(d: Digest): string | null {
   return parts.length ? parts.join("\n\n") : null;
 }
 
-/** 💰 Bills collected tomorrow or in 3 days; a supplier round (DK/Zuellig) is one line. */
+/** 💰 Bills collected tomorrow or in 3 days; each supplier round (DKSH, ซิลลิคฟาร์ม่า) is its own line. */
 export function buildDigestBills(d: Digest, today: string): string | null {
   const lines: string[] = [];
   for (const ahead of [1, 3]) {
     const when = ahead === 1 ? "พรุ่งนี้" : "อีก 3 วัน";
     const due = d.bills.filter((b) => dayDiff(b.collect_on, today) === ahead);
-    const rounds = due.filter((b) => b.round);
-    if (rounds.length) {
-      const names = [...new Set(rounds.map((b) => b.supplier))].join(" / ");
+    // Each company its own line, even on the same Friday (Dr. Yai 25 Dec 2026).
+    const bySupplier = new Map<string, typeof due>();
+    for (const b of due.filter((x) => x.round)) {
+      const k = b.supplier.trim();
+      bySupplier.set(k, [...(bySupplier.get(k) ?? []), b]);
+    }
+    for (const [name, rounds] of [...bySupplier].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
       const total = rounds.reduce((s, b) => s + b.amount, 0);
-      lines.push(`• ${when} ${thaiDay(rounds[0]!.collect_on, true)} · รอบเก็บ ${names} · ${rounds.length} บิล ${money(total)}`);
+      lines.push(`• ${when} ${thaiDay(rounds[0]!.collect_on, true)} · รอบเก็บ ${name} · ${rounds.length} บิล ${money(total)}`);
     }
     for (const b of due.filter((x) => !x.round)) {
       lines.push(`• ${when} ${thaiDay(b.collect_on)} · ${b.supplier || "—"}${b.invoice_no ? ` (${b.invoice_no})` : ""} · ${money(b.amount)}`);

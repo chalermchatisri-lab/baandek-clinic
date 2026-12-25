@@ -31,13 +31,13 @@ describe("morning digest", () => {
     expect(buildDigestStock({ ...digest, below: [], soon: [], expiring: [{ name: "Adrenaline", expiry: "2026-12-30" }] }))
       .toBe("⚠️ ยาฉุกเฉินใกล้หมดอายุ (ภายใน 7 วัน)\n• Adrenaline — หมดอายุ 30 ธ.ค. 2569");
   });
-  test("bills: tomorrow and in 3 days; the DK/Zuellig round is one line", () => {
+  test("bills: tomorrow and in 3 days; each round company on its own line", () => {
     const t = buildDigestBills(digest, "2026-12-23")!;
     expect(t).toBe(
       "💰 บิลครบกำหนดจ่าย\n• พรุ่งนี้ 24 ธ.ค. · ร้าน A (A-11) · 1,250.00",
     );
     const t2 = buildDigestBills(digest, "2026-12-22")!;
-    expect(t2).toContain("• อีก 3 วัน ศ. 25 ธ.ค. · รอบเก็บ DKSH / ซิลลิคฟาร์ม่า · 2 บิล 9,340.50");
+    expect(t2).toContain("• อีก 3 วัน ศ. 25 ธ.ค. · รอบเก็บ DKSH · 1 บิล 4,000.00\n• อีก 3 วัน ศ. 25 ธ.ค. · รอบเก็บ ซิลลิคฟาร์ม่า · 1 บิล 5,340.50");
     expect(buildDigestBills(digest, "2026-12-27")!).toContain("• อีก 3 วัน 30 ธ.ค. · ร้าน B · 3,400.00");
     expect(buildDigestBills(digest, "2026-12-10")).toBeNull();
   });
